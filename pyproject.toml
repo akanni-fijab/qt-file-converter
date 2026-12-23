@@ -8,7 +8,7 @@ version = "1.0.0"
 description = "A polished Linux desktop file conversion studio for images, audio, video and documents."
 readme = "README.md"
 requires-python = ">=3.10"
-license = { text = "MIT" }
+license = { text = "GPL-3.0-only" }
 authors = [{ name = "Transmute" }]
 dependencies = ["PyQt6>=6.7"]
 

@@ -283,4 +283,4 @@ transmute/
 
 ## Licenses
 
-Transmute's own code is MIT-licensed (see `LICENSE`). Bundled fonts are under the SIL Open Font License 1.1 (`transmute/assets/fonts/OFL-*.txt`). ImageMagick, FFmpeg, Pandoc and Typst remain under their respective licenses; `scripts/install-backends.sh` installs unmodified copies from their official releases.
+Transmute's own code is licensed under the GNU General Public License v3.0 only (`GPL-3.0-only`, see `LICENSE`). Bundled fonts are under the SIL Open Font License 1.1 (`transmute/assets/fonts/OFL-*.txt`). ImageMagick, FFmpeg, Pandoc and Typst remain under their respective licenses; `scripts/install-backends.sh` installs unmodified copies from their official releases.
