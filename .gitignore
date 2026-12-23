@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+# Packaging artifacts (built locally / attached to GitHub Releases, not tracked)
+*.AppImage
+QtFileConverter-x86_64.AppImage
+AppDir/
+*.spec

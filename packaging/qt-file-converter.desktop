@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Transmute
+GenericName=File Converter
+Comment=Convert images, audio, video and documents
+Exec=qt-file-converter %F
+Icon=qt-file-converter
+Terminal=false
+Categories=Utility;
+Keywords=convert;converter;transcode;image;audio;video;document;ffmpeg;imagemagick;pandoc;
+StartupNotify=true
+StartupWMClass=transmute
+MimeType=image/png;image/jpeg;image/webp;image/gif;image/bmp;image/tiff;image/svg+xml;image/avif;audio/mpeg;audio/wav;audio/x-wav;audio/flac;audio/ogg;audio/opus;audio/aac;audio/mp4;video/mp4;video/webm;video/x-matroska;video/quicktime;video/x-msvideo;text/markdown;text/plain;text/html;application/rtf;application/epub+zip;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.wordprocessingml.document;
