@@ -90,7 +90,7 @@ pub fn icon(name: &str, color: Rgba, size: f32) -> Svg {
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#{hex}\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\">{}</svg>",
         icon_body(name)
     );
-    gpui::svg().data(svg_text.as_bytes()).size(px(size))
+    gpui::svg().data(svg_text.as_bytes()).size(px(size)).text_color(color)
 }
 
 /// Small pill/chip label.
