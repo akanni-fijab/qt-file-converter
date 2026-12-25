@@ -1,0 +1,9 @@
+[package]
+name = "transmute-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Conversion backend for Transmute: format registry, CLI backends, runner, history"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
