@@ -1,0 +1,15 @@
+[package]
+name = "transmute-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Transmute desktop UI (GPUI)"
+
+[[bin]]
+name = "transmute"
+path = "src/main.rs"
+
+[dependencies]
+gpui = "0.3"
+gpui_platform = "0.3"
+transmute-core = { path = "../transmute-core" }
