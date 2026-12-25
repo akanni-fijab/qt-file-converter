@@ -79,12 +79,13 @@ Install portable FFmpeg/ImageMagick/Pandoc copies with:
 
 ```bash
 ./scripts/build-rust-appimage.sh
-./Transmute-x86_64.AppImage
+./scripts/install-desktop.sh
 ```
 
-The script builds `target/release/transmute`, assembles `build/rust-AppDir`, and
-writes `Transmute-x86_64.AppImage`. The desktop entry is named `Transmute` and
-uses the bundled app icon.
+The build script creates `Transmute-x86_64.AppImage`. The install script copies
+it to `~/.local/bin/transmute` and installs a desktop entry with absolute
+executable and icon paths, so launching it does not depend on the desktop
+session's `PATH`. Log out/in if the launcher menu does not refresh immediately.
 
 ## Project layout
 
