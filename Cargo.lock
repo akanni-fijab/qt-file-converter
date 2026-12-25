@@ -5063,7 +5063,7 @@ checksum = "35ce68ad442924d0ecb5b35745e9f6c4acff2825ebb76cfccafacef9eed5315f"
 
 [[package]]
 name = "transmute-app"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "gpui",
  "gpui_platform",
@@ -5073,7 +5073,7 @@ dependencies = [
 
 [[package]]
 name = "transmute-core"
-version = "1.0.0"
+version = "2.0.0"
 dependencies = [
  "rusqlite",
 ]
