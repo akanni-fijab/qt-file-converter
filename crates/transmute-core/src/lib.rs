@@ -3,6 +3,7 @@ pub mod discover;
 pub mod formats;
 pub mod history;
 pub mod runner;
+pub mod upscale;
 
 pub use commands::{
     clean_error, clean_error_max, palette_path, path_key, unique_output_path, BackendError, CommandSpec,

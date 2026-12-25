@@ -128,3 +128,74 @@ fn gif_caps_60fps_source_at_30() {
     assert_eq!(ffprobe_field(&ffprobe_path, &gif, "width"), "640");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn ai_upscale_real_image() {
+    use std::sync::atomic::AtomicBool;
+    use transmute_core::upscale::*;
+    let Some(engine) = detect_upscaler() else {
+        eprintln!("skipping: Real-ESRGAN not installed");
+        return;
+    };
+    let backends = transmute_core::detect_backends();
+    let dir = std::env::temp_dir().join(format!("transmute-upscale-it-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let source = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sample.jpg");
+    let (w, h) = probe_image_size(&backends, &source).expect("probe size");
+    for (scale, target) in [(2u32, "png"), (4, "jpg")] {
+        let output = unique_upscale_output(&dir, "sample", scale, target);
+        let job = UpscaleJob { source: source.clone(), model: UpscaleModel::Photo, scale, target: target.into(), output: output.clone() };
+        let cancel = AtomicBool::new(false);
+        let (tx, rx) = std::sync::mpsc::channel();
+        run_upscale(&engine, &backends, &job, &cancel, &tx);
+        let events: Vec<_> = rx.try_iter().collect();
+        match events.last() {
+            Some(UpscaleEvent::Finished { success, error, .. }) => assert!(*success, "upscale failed: {error}"),
+            other => panic!("unexpected final event {other:?}"),
+        }
+        assert_eq!(probe_image_size(&backends, &output), Some(output_dimensions(w, h, scale)));
+    }
+    // Leftover working folders must be cleaned up.
+    let leftovers: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(".transmute")).collect();
+    assert!(leftovers.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn ai_upscale_animated_gif() {
+    use transmute_core::upscale::*;
+    let Some(engine) = detect_upscaler() else {
+        eprintln!("skipping: Real-ESRGAN not installed");
+        return;
+    };
+    let backends = transmute_core::detect_backends();
+    if !backends.ffmpeg.available || !backends.ffprobe.available {
+        eprintln!("skipping: FFmpeg not installed");
+        return;
+    }
+    let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/sample.gif");
+    assert!(is_animated_gif(&backends, &source));
+    let frames = probe_gif_frames(&backends, &source).unwrap();
+    let (w, h) = probe_image_size(&backends, &source).unwrap();
+    let dir = std::env::temp_dir().join(format!("transmute-upscale-gif-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let output = unique_upscale_output(&dir, "sample", 2, "gif");
+    let job = UpscaleJob { source: source.clone(), model: UpscaleModel::Photo, scale: 2, target: "gif".into(), output: output.clone() };
+    let cancel = AtomicBool::new(false);
+    let (tx, rx) = std::sync::mpsc::channel();
+    run_upscale(&engine, &backends, &job, &cancel, &tx);
+    let events: Vec<_> = rx.try_iter().collect();
+    match events.last() {
+        Some(UpscaleEvent::Finished { success, error, .. }) => assert!(*success, "gif upscale failed: {error}"),
+        other => panic!("unexpected final event {other:?}"),
+    }
+    // Frame timing must survive the round trip.
+    let duration = |p: &Path| transmute_core::commands::ffprobe_duration(backends.ffprobe.path.as_deref(), p).expect("duration");
+    let (d_in, d_out) = (duration(&source), duration(&output));
+    assert!((d_in - d_out).abs() < 0.05 * d_in + 0.05, "duration changed: {d_in} -> {d_out}");
+    assert_eq!(probe_gif_frames(&backends, &output), Some(frames));
+    assert_eq!(probe_image_size(&backends, &output), Some(output_dimensions(w, h, 2)));
+    let leftovers: Vec<_> = std::fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().starts_with(".transmute")).collect();
+    assert!(leftovers.is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

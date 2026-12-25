@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Install portable copies of ImageMagick, Pandoc and Typst into
+# Install portable copies of ImageMagick, Pandoc, Typst and Real-ESRGAN into
 #   ~/.local/share/transmute/backends
 # without root privileges. Transmute searches that folder automatically.
 #
@@ -108,6 +108,30 @@ TYPST_TOP="$(first_dir "${TMP}/typst")"
 rm -rf "${OPT}/typst"
 mv "${TYPST_TOP}" "${OPT}/typst"
 ln -sfn "${OPT}/typst/typst" "${BIN}/typst"
+
+# -- Real-ESRGAN (AI image upscaling, needs a Vulkan GPU driver) --------------
+if [[ "${MACHINE}" == "x86_64" || "${MACHINE}" == "amd64" ]]; then
+    RESRGAN_NAME="realesrgan-ncnn-vulkan-20220424-ubuntu"
+    RESRGAN_URL="${BASE_URL}/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/${RESRGAN_NAME}.zip"
+    info "Real-ESRGAN (AI upscaler)"
+    command -v unzip > /dev/null 2>&1 || command -v bsdtar > /dev/null 2>&1 || die "unzip or bsdtar is required for Real-ESRGAN."
+    download "${RESRGAN_URL}" "${RESRGAN_NAME}.zip"
+    mkdir -p "${TMP}/resrgan"
+    if command -v unzip > /dev/null 2>&1; then
+        unzip -q -o "${CACHE}/${RESRGAN_NAME}.zip" -d "${TMP}/resrgan"
+    else
+        bsdtar -xf "${CACHE}/${RESRGAN_NAME}.zip" -C "${TMP}/resrgan"
+    fi
+    [[ -f "${TMP}/resrgan/realesrgan-ncnn-vulkan" && -d "${TMP}/resrgan/models" ]] || die "unexpected Real-ESRGAN archive layout."
+    rm -rf "${OPT}/realesrgan"
+    mkdir -p "${OPT}/realesrgan"
+    mv "${TMP}/resrgan/realesrgan-ncnn-vulkan" "${OPT}/realesrgan/realesrgan-ncnn-vulkan"
+    mv "${TMP}/resrgan/models" "${OPT}/realesrgan/models"
+    chmod +x "${OPT}/realesrgan/realesrgan-ncnn-vulkan"
+    ln -sfn "${OPT}/realesrgan/realesrgan-ncnn-vulkan" "${BIN}/realesrgan-ncnn-vulkan"
+else
+    echo "Skipping Real-ESRGAN: no prebuilt binary for ${MACHINE}. AI upscaling will be unavailable."
+fi
 
 # -- Verify -----------------------------------------------------------------
 info "Verifying installed backends"

@@ -20,10 +20,12 @@ use transmute_core::history::{HistoryCounts, HistoryEntry, HistoryStore, RecordP
 use transmute_core::runner::{spawn_batch, RunnerEvent, ScheduledJob};
 use transmute_core::{detect_backends, path_key, BackendSet};
 
+mod upscale;
+
 actions!(transmute, [OpenFiles, StartConvert]);
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum Page { Convert, History }
+enum Page { Convert, Upscale, History }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Status { Ready, Converting, Done, Failed }
@@ -93,6 +95,7 @@ pub struct TransmuteView {
     _detect_task: Task<()>,
     _ticker_task: Task<()>,
     runner_task: Option<Task<()>>,
+    up: upscale::UpscaleState,
 }
 
 fn category_color(c: Category) -> gpui::Rgba {
@@ -114,6 +117,12 @@ fn category_icon(c: Category) -> &'static str {
 }
 
 fn label_of(id: &str) -> String {
+    // History rows written by the upscaler: "upscale-4x-png".
+    if let Some(rest) = id.strip_prefix("upscale-") {
+        if let Some((scale, fmt)) = rest.split_once('-') {
+            return format!("AI {} {}", scale.replace('x', "×"), fmt.to_uppercase());
+        }
+    }
     formats::get_format(id).map(|f| f.label.to_string()).unwrap_or_else(|| id.to_uppercase())
 }
 
@@ -126,15 +135,15 @@ impl Render for TipView {
 }
 
 impl TransmuteView {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>, launch_files: Vec<PathBuf>) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>, launch_files: Vec<PathBuf>, upscale_page: bool) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
         let store = HistoryStore::open_default().ok();
 
         // Backend detection on a std thread (same blocking probes as Python).
-        let (tx, rx) = mpsc::channel::<BackendSet>();
+        let (tx, rx) = mpsc::channel::<(BackendSet, Option<transmute_core::upscale::UpscaleEngine>)>();
         std::thread::spawn(move || {
-            let _ = tx.send(detect_backends());
+            let _ = tx.send((detect_backends(), transmute_core::upscale::detect_upscaler()));
         });
         let detect_task = cx.spawn(async move |this, cx| {
             loop {
@@ -142,13 +151,18 @@ impl TransmuteView {
                     .timer(Duration::from_millis(80))
                     .await;
                 match rx.try_recv() {
-                    Ok(backends) => {
+                    Ok((backends, upscaler)) => {
                         let _ = this.update(cx, |this, cx| {
                             this.backends = Some(backends);
+                            this.up_set_engine(upscaler);
                             this.reload_history();
                             let pending = std::mem::take(&mut this.pending_files);
                             if !pending.is_empty() {
-                                this.add_files(pending, cx);
+                                if this.page == Page::Upscale {
+                                    this.up_set_source(pending, cx);
+                                } else {
+                                    this.add_files(pending, cx);
+                                }
                             }
                             cx.notify();
                         });
@@ -186,7 +200,7 @@ impl TransmuteView {
             next_uid: 0,
             custom_output_dir: None,
             last_dir: transmute_core::discover::home_dir(),
-            page: Page::Convert,
+            page: if upscale_page { Page::Upscale } else { Page::Convert },
             running: false,
             cancelling: false,
             cancel_flag: None,
@@ -214,6 +228,7 @@ impl TransmuteView {
             _detect_task: detect_task,
             _ticker_task: ticker_task,
             runner_task: None,
+            up: upscale::UpscaleState::default(),
         };
         view.reload_history();
         view.register_close_prompt(window, cx);
@@ -223,14 +238,14 @@ impl TransmuteView {
     fn register_close_prompt(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let weak = cx.entity().downgrade();
         window.on_window_should_close(cx, move |window, cx| {
-            let running = weak.update(cx, |this, _| this.running).unwrap_or(false);
+            let running = weak.update(cx, |this, _| this.running || this.up.is_running()).unwrap_or(false);
             if !running {
                 return true;
             }
             let rx = window.prompt(
                 gpui::PromptLevel::Warning,
                 "Conversion in progress",
-                Some("A conversion is still running. Quit and cancel it?"),
+                Some("Work is still in progress. Quit and cancel it?"),
                 &["Quit and cancel", "Keep converting"],
                 cx,
             );
@@ -240,6 +255,7 @@ impl TransmuteView {
                 if let Ok(0) = rx.await {
                     let _ = weak2.update(cx, |this, cx| {
                         this.cancel_batch(cx);
+                        this.cancel_upscale(cx);
                         cx.notify();
                     });
                     let _ = cx.update(|cx| {
@@ -1071,6 +1087,11 @@ impl TransmuteView {
                         this.page = Page::Convert;
                         cx.notify();
                     }))
+                    .child(self.nav_button("nav-upscale", "Upscale", self.page == Page::Upscale, cx, |this, _w, cx| {
+                        this.page = Page::Upscale;
+                        this.open_dropdown = None;
+                        cx.notify();
+                    }))
                     .child(self.nav_button("nav-history", &history_label, self.page == Page::History, cx, |this, _w, cx| {
                         this.page = Page::History;
                         this.open_dropdown = None;
@@ -1118,14 +1139,22 @@ impl Render for TransmuteView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = match self.page {
             Page::Convert => self.render_convert(cx),
+            Page::Upscale => self.render_upscale(cx),
             Page::History => self.render_history(cx),
         };
         div()
             .id("root")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &OpenFiles, _w, cx| this.choose_files(cx)))
+            .on_action(cx.listener(|this, _: &OpenFiles, _w, cx| {
+                if this.page == Page::Upscale { this.choose_upscale_image(cx) } else { this.choose_files(cx) }
+            }))
             .on_action(cx.listener(|this, _: &StartConvert, _w, cx| {
-                if !this.running { this.on_convert_clicked(cx); }
+                match this.page {
+                    Page::Upscale => {
+                        if !this.up.is_running() && this.up.source.is_some() { this.on_upscale_clicked(cx); }
+                    }
+                    _ => { if !this.running { this.on_convert_clicked(cx); } }
+                }
             }))
             .size_full()
             .flex().flex_col()

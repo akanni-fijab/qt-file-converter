@@ -2,8 +2,8 @@
 
 A native Linux file-conversion app for images, audio, video, and documents.
 The UI is built with **Rust + GPUI**; conversion logic lives in the pure-Rust
-`transmute-core` crate and calls FFmpeg, ImageMagick, Pandoc, and optional PDF
-engines on the system.
+`transmute-core` crate and calls FFmpeg, ImageMagick, Pandoc, Real-ESRGAN (AI upscaling), and
+optional PDF engines on the system.
 
 ## Supported conversions
 
@@ -13,6 +13,28 @@ engines on the system.
 | Audio | MP3, WAV, FLAC, OGG, Opus, M4A, AAC, WMA, AIFF | Any other audio format in that list |
 | Video | MP4, MKV, MOV, WebM, AVI, FLV, WMV, MPEG, TS, 3GP | MP4, MKV, MOV, WebM, AVI, GIF, or extract audio |
 | Documents | Markdown, TXT, DOCX, ODT, HTML, EPUB, RTF, LaTeX | PDF, DOCX, ODT, HTML, Markdown, TXT, EPUB, RTF, LaTeX |
+
+## AI upscaling
+
+The **Upscale** tab (or `transmute --upscale image.png`) enlarges images with
+[Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN), the same neural network
+family used by GNOME's Upscaler. It rebuilds detail rather than stretching
+pixels, and runs on your GPU through Vulkan.
+
+- **Models:** *Photo* (`realesrgan-x4plus`) and *Digital art* (`realesrgan-x4plus-anime`).
+- **Scale:** 2×, 3× or 4×. The network works at 4×; 2× and 3× are Lanczos
+  downsamples of that result, which is cleaner than a native 2× pass.
+- **Output:** PNG, JPG or WebP. **Animated GIFs** are upscaled frame by frame
+  and rebuilt as a GIF with the original frame timing.
+- Any input format ImageMagick can read works (AVIF, HEIC, TIFF, BMP, …).
+- Originals are never touched, and results are never overwritten.
+
+The engine (~45 MB) is installed by `./scripts/install-backends.sh`, or by the
+**Download AI engine** button on the Upscale tab. Override with
+`TRANSMUTE_UPSCALER` (binary) and `TRANSMUTE_UPSCALER_MODELS` (models folder).
+A GPU with a Vulkan driver is required (e.g. `vulkan-radeon`, `vulkan-intel`,
+or the NVIDIA driver). Large images are processed in small tiles and retried
+with smaller ones if the GPU stalls.
 
 ## GIF quality
 

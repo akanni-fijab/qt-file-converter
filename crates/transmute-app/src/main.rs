@@ -47,13 +47,14 @@ fn main() {
     }
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "Transmute — file conversion studio\n\nUsage: transmute [--version] [--help] [FILES…]\n\nConvert images, audio, video and documents with FFmpeg, ImageMagick and Pandoc.\nFiles given on the command line are added to the queue at startup.\nDrop files onto the window or press Ctrl+O to get started.\n"
+            "Transmute — file conversion studio\n\nUsage: transmute [--version] [--help] [--upscale] [FILES…]\n\nConvert images, audio, video and documents with FFmpeg, ImageMagick and Pandoc.\nFiles given on the command line are added to the queue at startup.\nWith --upscale the app opens on the AI Upscale page with the first image loaded.\nDrop files onto the window or press Ctrl+O to get started.\n"
         );
         return;
     }
     let files = launch_files(&args[1..]);
+    let upscale_page = args.iter().any(|a| a == "--upscale");
 
-    gpui_platform::application().run(|cx: &mut App| {
+    gpui_platform::application().run(move |cx: &mut App| {
         let fonts = vec![
             Cow::Borrowed(include_bytes!("../../../assets/fonts/Inter.ttf").as_slice()),
             Cow::Borrowed(include_bytes!("../../../assets/fonts/PlusJakartaSans.ttf").as_slice()),
@@ -82,7 +83,7 @@ fn main() {
                 app_id: Some("transmute".into()),
                 ..Default::default()
             },
-            |window, cx| cx.new(|cx| TransmuteView::new(window, cx, files)),
+            move |window, cx| cx.new(|cx| TransmuteView::new(window, cx, files, upscale_page)),
         )
         .detach_and_log_err(cx);
         cx.activate(true);
