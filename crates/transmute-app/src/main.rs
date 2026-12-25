@@ -41,9 +41,9 @@ fn main() {
 
     gpui_platform::application().run(|cx: &mut App| {
         let fonts = vec![
-            Cow::Borrowed(include_bytes!("../../../transmute/assets/fonts/Inter.ttf").as_slice()),
-            Cow::Borrowed(include_bytes!("../../../transmute/assets/fonts/PlusJakartaSans.ttf").as_slice()),
-            Cow::Borrowed(include_bytes!("../../../transmute/assets/fonts/JetBrainsMono.ttf").as_slice()),
+            Cow::Borrowed(include_bytes!("../../../assets/fonts/Inter.ttf").as_slice()),
+            Cow::Borrowed(include_bytes!("../../../assets/fonts/PlusJakartaSans.ttf").as_slice()),
+            Cow::Borrowed(include_bytes!("../../../assets/fonts/JetBrainsMono.ttf").as_slice()),
         ];
         if let Err(e) = cx.text_system().add_fonts(fonts) {
             eprintln!("warning: failed to load bundled fonts: {e}");

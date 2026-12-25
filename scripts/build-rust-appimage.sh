@@ -16,8 +16,8 @@ mkdir -p \
   "$APPDIR/usr/share/icons/hicolor/256x256/apps"
 
 cp "$DIR/target/release/transmute" "$APPDIR/usr/bin/transmute"
-cp "$DIR/transmute/assets/app-icon.svg" "$APPDIR/transmute.svg"
-cp "$DIR/transmute/assets/app-icon.svg" "$APPDIR/usr/share/icons/hicolor/256x256/apps/transmute.svg"
+cp "$DIR/assets/app-icon.svg" "$APPDIR/transmute.svg"
+cp "$DIR/assets/app-icon.svg" "$APPDIR/usr/share/icons/hicolor/256x256/apps/transmute.svg"
 if command -v magick >/dev/null 2>&1; then
   magick -background none "$APPDIR/transmute.svg" -resize 256x256 "$APPDIR/transmute.png"
 elif command -v rsvg-convert >/dev/null 2>&1; then
